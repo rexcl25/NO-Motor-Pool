@@ -17,6 +17,12 @@ namespace RexCL.MotorPool
             AccessTools.FieldRefAccess<ConvoyPurchaseOption, ConvoyGroup>("convoyGroup");
         private static readonly AccessTools.FieldRef<ContributeToFaction, TMP_Text> styleRef =
             AccessTools.FieldRefAccess<ContributeToFaction, TMP_Text>("currentFunds");
+        private static readonly AccessTools.FieldRef<ContributeToFaction, FactionHQ> hqRef =
+            AccessTools.FieldRefAccess<ContributeToFaction, FactionHQ>("localHq");
+        private static readonly AccessTools.FieldRef<ConvoyPurchaseOption, Image> iconRef =
+            AccessTools.FieldRefAccess<ConvoyPurchaseOption, Image>("icon");
+        private static readonly AccessTools.FieldRef<ContributeToFaction, System.Collections.Generic.List<ConvoyPurchaseOption>> optionsRef =
+            AccessTools.FieldRefAccess<ContributeToFaction, System.Collections.Generic.List<ConvoyPurchaseOption>>("convoyOptions");
 
         public static void Hide(Transform rows)
         {
@@ -35,9 +41,26 @@ namespace RexCL.MotorPool
 
             // Move every single vehicle row the game just made out of the small box into ours.
             var options = rows.GetComponentsInChildren<ConvoyPurchaseOption>(true);
+            var hq = hqRef(screen);
             foreach (var option in options)
-                if (Catalog.IsOurs(groupRef(option)))
-                    option.transform.SetParent(content, false);
+            {
+                var group = groupRef(option);
+                if (!Catalog.IsOurs(group)) continue;
+                var ship = group.Constituents.Count > 0 ? group.Constituents[0].Type as ShipDefinition : null;
+                if (ship != null)
+                {
+                    // Only ships this mission has a sea lane for: no spot big enough, no row.
+                    if (hq == null || !Naval.Offered(hq.faction, ship))
+                    {
+                        optionsRef(screen)?.Remove(option);   // the screen rechecks every row's cooldown every 5 seconds
+                        Object.Destroy(option.gameObject);
+                        continue;
+                    }
+                    var image = iconRef(option);
+                    if (image != null) image.preserveAspect = true;
+                }
+                option.transform.SetParent(content, false);
+            }
 
             var scroll = content.parent.GetComponent<ScrollRect>();
             if (scroll != null) scroll.verticalNormalizedPosition = 1f;
@@ -83,7 +106,7 @@ namespace RexCL.MotorPool
             text.fontSize = 20f;
             text.alignment = TextAlignmentOptions.Center;
             text.raycastTarget = false;
-            text.text = "SINGLE VEHICLES";
+            text.text = "SINGLE UNITS";
 
             var view = Rect("View", panel);
             view.anchorMin = Vector2.zero;

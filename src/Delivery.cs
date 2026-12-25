@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using HarmonyLib;
 using UnityEngine;
 using ConvoyGroup = Faction.ConvoyGroup;
@@ -16,11 +16,20 @@ namespace RexCL.MotorPool
             AccessTools.FieldRefAccess<FactionHQ, List<(VehicleDepot depot, float priority)>>("depotSorted");
 
         private static readonly Dictionary<FactionHQ, Queue<VehicleDefinition>> lines = new Dictionary<FactionHQ, Queue<VehicleDefinition>>();
+        private static readonly Dictionary<FactionHQ, Queue<ShipDefinition>> harbors = new Dictionary<FactionHQ, Queue<ShipDefinition>>();
+        private static readonly HashSet<FactionHQ> waitingLogged = new HashSet<FactionHQ>();
+        private static int shipCount;
 
         // True when the order was handled here and the game's own handling should be skipped.
         public static bool Order(FactionHQ hq, ConvoyGroup group)
         {
             if (!Catalog.IsOurs(group)) return false;
+            if (group.Constituents.Count > 0 && group.Constituents[0].Type is ShipDefinition ship)
+            {
+                spawnedRef(hq)[group] = Time.timeSinceLevelLoad;
+                Harbor(hq).Enqueue(ship);   // the game has no stock for ships, so it always waits here for a free spot
+                return true;
+            }
             var def = group.Constituents.Count > 0 ? group.Constituents[0].Type as VehicleDefinition : null;
             if (def == null || !HasDepot(hq)) return false;   // no depot at all: let the game put it in stock, where cargo aircraft can still fetch it
 
@@ -32,6 +41,7 @@ namespace RexCL.MotorPool
         // Runs right after the game's own depot round, every time the HQ deploys.
         public static void Deploy(FactionHQ hq)
         {
+            LaunchShip(hq);
             if (!lines.TryGetValue(hq, out var line) || line.Count == 0) return;
             var depots = depotsRef(hq);
 
@@ -58,11 +68,38 @@ namespace RexCL.MotorPool
             }
         }
 
+        // One ship per round, so ships bought together never appear on top of each other.
+        private static void LaunchShip(FactionHQ hq)
+        {
+            if (!harbors.TryGetValue(hq, out var harbor) || harbor.Count == 0) return;
+            var ship = harbor.Peek();
+            if (!Naval.TryFind(hq.faction, ship, out var position, out var rotation))
+            {
+                if (!waitingLogged.Contains(hq)) { waitingLogged.Add(hq); Plugin.Log.LogInfo("A bought ship is waiting for a free ship spot."); }
+                return;
+            }
+            harbor.Dequeue();
+            waitingLogged.Remove(hq);
+            shipCount++;
+            NetworkSceneSingleton<Spawner>.i.SpawnShip(ship.unitPrefab, position, rotation, hq, $"RexCL_{ship.jsonKey}_{shipCount}", 0.7f, holdPosition: false);
+            Plugin.Log.LogInfo($"{hq.faction.factionName}: {ship.unitName} launched.");
+        }
+
         public static void Forget()
         {
             var gone = new List<FactionHQ>();
             foreach (var hq in lines.Keys) if (hq == null) gone.Add(hq);
             foreach (var hq in gone) lines.Remove(hq);
+            gone.Clear();
+            foreach (var hq in harbors.Keys) if (hq == null) gone.Add(hq);
+            foreach (var hq in gone) { harbors.Remove(hq); waitingLogged.Remove(hq); }
+        }
+
+        private static Queue<ShipDefinition> Harbor(FactionHQ hq)
+        {
+            Forget();
+            if (!harbors.TryGetValue(hq, out var harbor)) harbors[hq] = harbor = new Queue<ShipDefinition>();
+            return harbor;
         }
 
         private static bool HasDepot(FactionHQ hq)

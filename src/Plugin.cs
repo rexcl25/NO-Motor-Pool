@@ -8,7 +8,7 @@ namespace RexCL.MotorPool
 {
     // Adds single vehicles to the Contribute screen's Ground Forces list. Works only where this game is the host
     // (single player, or a match you host): the host keeps the list players buy from, so other servers are left alone.
-    [BepInPlugin("rexcl.motorpool", "RexCL Motor Pool", "1.1.1")]
+    [BepInPlugin("rexcl.motorpool", "RexCL Motor Pool", "1.2.0")]
     public class Plugin : BaseUnityPlugin
     {
         internal static ManualLogSource Log;
@@ -16,9 +16,9 @@ namespace RexCL.MotorPool
         private int role = -1;
         private float nextCheck;
 
-        internal static ConfigEntry<bool> Enabled, OwnSideOnly;
+        internal static ConfigEntry<bool> Enabled, OwnSideOnly, OfferShips;
         internal static ConfigEntry<float> Markup, CooldownBase, CooldownPerMillion, CooldownMax;
-        internal static ConfigEntry<string> Excluded, BoscaliVehicles, PrimevaVehicles, SharedVehicles;
+        internal static ConfigEntry<string> Excluded, BoscaliVehicles, PrimevaVehicles, SharedVehicles, BoscaliShips, PrimevaShips, SharedShips;
 
         // Says in the log whether the mod is on: only while you host. As a guest in anyone else's game, modded or not,
         // every hook hands straight back to the game, so you play with the normal four platoons like everyone else.
@@ -56,6 +56,11 @@ namespace RexCL.MotorPool
             PrimevaVehicles = Config.Bind("Vehicles", "Primeva", Lineup.Primeva, "Vehicles only Primeva (PALA) can buy, separated by commas.");
             SharedVehicles = Config.Bind("Vehicles", "Shared", Lineup.Shared,
                 "Vehicles both sides can buy. A vehicle in none of the three lists is offered to both sides.");
+            OfferShips = Config.Bind("Ships", "Offer", true,
+                "Offer single ships too. They appear at the ship spots the mission uses for your side, edge of the map first, and only on missions where your side has ships.");
+            BoscaliShips = Config.Bind("Ships", "Boscali", Lineup.BoscaliShips, "Ships only Boscali (BDF) can buy, separated by commas.");
+            PrimevaShips = Config.Bind("Ships", "Primeva", Lineup.PrimevaShips, "Ships only Primeva (PALA) can buy, separated by commas.");
+            SharedShips = Config.Bind("Ships", "Shared", Lineup.SharedShips, "Ships both sides can buy. A ship in none of the three lists is offered to both sides.");
 
             try
             {

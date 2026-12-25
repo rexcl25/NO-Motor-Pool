@@ -108,18 +108,38 @@ namespace RexCL.MotorPool
                 return c != 0 ? c : string.CompareOrdinal(a.unitName, b.unitName);
             });
 
+            // Ships after every vehicle, cheapest first. Whether this mission has a spot for one is checked when the list is shown.
+            var ships = new List<ShipDefinition>();
+            if (Plugin.OfferShips.Value && Encyclopedia.i.ships != null)
+            {
+                foreach (var def in Encyclopedia.i.ships)
+                {
+                    if (def == null || def.unitPrefab == null) continue;
+                    if (!def.IsAllowed(false)) continue;
+                    if (excluded.Contains(def.unitName) || excluded.Contains(def.jsonKey)) continue;
+                    if (def.unitPrefab.GetComponent<Ship>() == null) continue;
+                    if (!Lineup.Fields(faction, def)) continue;
+                    ships.Add(def);
+                }
+                ships.Sort((a, b) => { int c = a.value.CompareTo(b.value); return c != 0 ? c : string.CompareOrdinal(a.unitName, b.unitName); });
+            }
+            var all = new List<UnitDefinition>(defs.Count + ships.Count);
+            all.AddRange(defs);
+            all.AddRange(ships);
+
             // The index travels as one byte when the screen asks for the cooldown.
             int room = 255 - (own?.Count ?? 0);
-            if (defs.Count > room) defs.RemoveRange(room, defs.Count - room);
+            if (all.Count > room) all.RemoveRange(room, all.Count - room);
 
-            var result = new List<ConvoyGroup>(defs.Count);
+            var result = new List<ConvoyGroup>(all.Count);
             var log = new StringBuilder();
-            foreach (var def in defs)
+            foreach (var def in all)
             {
+                var vehicle = def as VehicleDefinition;
                 var group = new ConvoyGroup
                 {
-                    Name = Label(def.vehicleType) + ": " + def.unitName,
-                    icon = Icon(own, def.vehicleType),
+                    Name = (vehicle != null ? Label(vehicle.vehicleType) : "Ship") + ": " + def.unitName,
+                    icon = vehicle != null ? Icon(own, vehicle.vehicleType) : (def.mapIcon != null ? def.mapIcon : def.friendlyIcon),
                 };
                 group.Constituents.Add(new Faction.ConvoyUnit { Type = def, Count = 1 });
 

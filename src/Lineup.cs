@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -55,7 +55,7 @@ namespace RexCL.MotorPool
 
         private static bool Has(HashSet<string> names, UnitDefinition def) => names.Contains(def.unitName ?? "") || names.Contains(def.jsonKey ?? "");
 
-        private static HashSet<string> Names(string list) => new HashSet<string>(
+        internal static HashSet<string> Names(string list) => new HashSet<string>(
             (list ?? "").Split(',').Select(s => s.Trim()).Where(s => s.Length > 0), StringComparer.OrdinalIgnoreCase);
     }
 }

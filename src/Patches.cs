@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Reflection.Emit;
@@ -24,6 +24,23 @@ namespace RexCL.MotorPool
         private static readonly MethodInfo modLookup = AccessTools.Method(typeof(Patches), nameof(Lookup));
 
         private static int swapped;
+
+        // The FACTORIES box: shown beside the Contribute dialog each time it opens (host only), hidden otherwise.
+        public static void InstallFactories(Harmony harmony)
+        {
+            var reset = AccessTools.Method(typeof(ContributeToFaction), "ResetValues")
+                        ?? throw new Exception("ContributeToFaction.ResetValues not found");
+            foreach (var field in new[] { "currentFunds", "localHq", "aircraftDropdown", "giveVehicleConfirm" })
+                if (AccessTools.Field(typeof(ContributeToFaction), field) == null) throw new Exception("ContributeToFaction." + field + " not found");
+            harmony.Patch(reset, postfix: new HarmonyMethod(typeof(Patches), nameof(FactoriesOpened)));
+        }
+
+        private static void FactoriesOpened(ContributeToFaction __instance)
+        {
+            if (Factories.Broken) return;
+            try { FactoryPanel.Show(__instance); }
+            catch (Exception e) { Factories.Broken = true; Plugin.Log.LogError("Factory orders switched off after an error: " + e); }
+        }
 
         public static void Install(Harmony harmony)
         {

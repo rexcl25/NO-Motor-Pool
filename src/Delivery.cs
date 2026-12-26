@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using HarmonyLib;
 using UnityEngine;
 using ConvoyGroup = Faction.ConvoyGroup;
@@ -102,8 +102,21 @@ namespace RexCL.MotorPool
             return harbor;
         }
 
-        private static bool HasDepot(FactionHQ hq)
+        // One vehicle out of the side's stock, free, including the ones the mission holds back in reserve. It joins the
+        // same line as bought single vehicles and rolls out of the next free depot.
+        public static bool SendFromStock(FactionHQ hq, VehicleDefinition def)
         {
+            if (hq == null || def == null || !Factories.Active || Plugin.Broken || !HasDepot(hq)) return false;   // Broken: the depot hook that drains the line is off
+            if (hq.GetVehicleSupplyRemaining(def) < 1) return false;
+            hq.ModifyUnitSupply(def, -1);
+            Line(hq).Enqueue(def);
+            Plugin.Log.LogInfo($"{def.unitName} sent out of stock, {hq.GetVehicleSupplyRemaining(def)} left.");
+            return true;
+        }
+
+        public static bool HasDepot(FactionHQ hq)
+        {
+            if (hq == null) return false;
             foreach (var entry in depotsRef(hq))
                 if (entry.depot != null && !entry.depot.Disabled) return true;
             return false;
